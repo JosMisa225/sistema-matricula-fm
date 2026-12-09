@@ -48,7 +48,9 @@ def _estructura(es_admin):
     if es_admin:
         grupos.append(("Académico", [("/grados", "Grados", "bi-collection", False, ()),
                                      ("/secciones", "Secciones", "bi-diagram-3", False, ()),
-                                     ("/aulas", "Aulas", "bi-door-open", False, ())]))
+                                     ("/aulas", "Aulas", "bi-door-open", False, ()),
+                                     ("/notas", "Calificaciones", "bi-journal-check", False, ("/notas/retrasadas",)),
+                                     ("/notas/retrasadas", "Asignaturas retrasadas", "bi-arrow-repeat", False, ())]))
         grupos.append(("Cobros", [("/tipos-pago", "Tipos de pago", "bi-tags", False, ()),
                                   ("/cobros", "Programación de cobros", "bi-calendar-check", False, ())]))
     grupos.append(("Caja", [("/caja", "Cobrar en caja", "bi-cash-coin", False, ("/caja/historial",)),

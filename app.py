@@ -17,7 +17,7 @@ import pymysql
 from auth import seguridad
 from config import SERVER_HOST, SERVER_PORT
 from db import conexion
-from modulos import anio, caja, catalogo, cobros, estudiantes, inicio, personas, reportes, tutores, usuarios
+from modulos import anio, caja, catalogo, cobros, estudiantes, inicio, notas, personas, reportes, tutores, usuarios
 from modulos.base import (ErrorAcceso, ErrorNoEncontrado, ErrorValidacion, NoAutenticado, Peticion,
                           Respuesta, parsear_query, redirigir)
 from views.layout import pagina_error
@@ -44,7 +44,7 @@ def servir_static(ruta):
 
 # ------------------------------------------------------------ enrutador
 RUTAS = {}
-for modulo in (inicio, personas, catalogo, estudiantes, tutores, usuarios, cobros, caja, reportes, anio):
+for modulo in (inicio, personas, catalogo, estudiantes, tutores, usuarios, cobros, caja, reportes, anio, notas):
     for metodo, ruta, fn in modulo.RUTAS:
         RUTAS[(metodo, ruta)] = fn
 RUTAS_PUBLICAS = {"/login"}
@@ -128,8 +128,11 @@ class Manejador(BaseHTTPRequestHandler):
         except pymysql.err.IntegrityError as ex:
             req.flash("error", mensaje_integridad(ex))
             return redirigir(self._volver_a())
-        except (pymysql.err.OperationalError, pymysql.err.InterfaceError):
+        except (pymysql.err.OperationalError, pymysql.err.InterfaceError) as ex:
             traceback.print_exc()
+            codigo = ex.args[0] if ex.args and isinstance(ex.args[0], int) else 0
+            if codigo not in (0, 1040, 1045, 2002, 2003, 2006, 2013, 2055):   # no es de conexión: columna/tabla inexistente, etc.
+                return self._error(req, 500, "Error de base de datos", "La base de datos no coincide con la versión del sistema (vuelva a crear la base con 01_ddl_v2.sql y 02_dml_v2.sql). Revise el mensaje en la ventana de PowerShell.")
             return self._error(req, 503, "Base de datos no disponible", "No se pudo comunicar con MySQL. Verifique que el servicio esté activo.")
         except pymysql.err.MySQLError:
             traceback.print_exc()
@@ -174,7 +177,7 @@ def main():
         conexion.probar_conexion()
     except Exception as ex:
         print("\nNO SE PUDO CONECTAR A MYSQL:", ex)
-        print("Revise config.py (host, usuario, contraseña) y que 01_schema_ddl.sql y 02_seed_dml.sql estén importados.")
+        print("Revise config.py (host, usuario, contraseña) y que 01_ddl_v2.sql y 02_dml_v2.sql estén importados.")
         sys.exit(1)
     srv = Servidor((SERVER_HOST, SERVER_PORT), Manejador)
     print(f"Sistema de Matrícula y Pagos en http://{SERVER_HOST}:{SERVER_PORT}  (Ctrl+C para detener)")

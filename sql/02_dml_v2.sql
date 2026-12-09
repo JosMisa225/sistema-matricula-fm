@@ -2,7 +2,7 @@
 -- DML v2 · Centro Educativo Privado "Francisco Morazán" (datos ficticios)
 -- Ejecutar DESPUÉS de 01_ddl_v2.sql, una sola vez, en la base nueva y vacía.
 -- Incluye: roles, usuarios, grados Primero a Sexto, secciones SEC-A y SEC-B (12 aulas),
--- tutores, estudiantes (todos con al menos un tutor) y tipos de pago.
+-- tutores, 10 estudiantes de prueba (1.º a 6.º grado, todos con al menos un tutor) y tipos de pago.
 -- Usuarios:  admin.morazan / AdminFM2026!    caja.morazan / CajaFM2026!
 -- ============================================================================
 USE sistema_matricula_fm_v2;
@@ -13,7 +13,7 @@ INSERT INTO Rol (Tipo_rol, Descripcion) VALUES
 ('Administrador', 'Control total del sistema, catálogos, cobros, reportes y usuarios'),
 ('Cajero', 'Consulta de estudiantes, registro de pagos en caja y reportes básicos');
 
--- Personas: 1-2 usuarios del sistema, luego tutores y estudiantes (63 en total)
+-- Personas: 1-2 usuarios del sistema, luego tutores y estudiantes (24 en total)
 INSERT INTO Persona (DNI, Primer_nombre, Segundo_nombre, Primer_apellido, Segundo_apellido, Sexo, Fecha_nacimiento, Direccion) VALUES
 ('0601199001234', 'Carlos', 'Alberto', 'Mendoza', 'Reyes', 'Masculino', '1990-04-15', 'Barrio La Merced, Choluteca'),
 ('0601199504567', 'Elena', 'María', 'Salgado', 'Pineda', 'Femenino', '1995-08-22', 'Colonia El Centro, Choluteca'),
@@ -28,22 +28,7 @@ INSERT INTO Persona (DNI, Primer_nombre, Segundo_nombre, Primer_apellido, Segund
 ('0601197922481', 'Sandra', 'Esperanza', 'Pacheco', 'Reyes', 'Femenino', '1979-03-13', 'Barrio San Francisco, Choluteca'),
 ('0601198253993', 'Marvin', 'Antonio', 'Rodríguez', 'Euceda', 'Masculino', '1982-02-01', 'Colonia El Centro, Choluteca'),
 ('0601198174797', 'Suyapa', 'Cecilia', 'Zelaya', 'Banegas', 'Femenino', '1981-05-18', 'Colonia El Centro, Choluteca'),
-('0601197980677', 'Mario', 'Manuel', 'Sánchez', 'Zelaya', 'Masculino', '1979-03-21', 'Residencial Los Laureles, Choluteca'),
-('0601198012312', 'Mario', 'Manuel', 'Amador', 'Mendoza', 'Masculino', '1980-04-15', 'Colonia La Esperanza, Choluteca'),
-('0601199050854', 'Josué', 'Ernesto', 'Rodríguez', 'Ordoñez', 'Masculino', '1990-04-27', 'Colonia San Carlos, Choluteca'),
-('0601197792791', 'Reina', 'Elena', 'Mendoza', 'Villanueva', 'Femenino', '1977-10-21', 'Colonia San Carlos, Choluteca'),
-('0601197650840', 'Jorge', 'Isaac', 'Torres', 'Cáceres', 'Masculino', '1976-11-06', 'Colonia La Esperanza, Choluteca'),
-('0601198086374', 'Nora', 'Lucía', 'Castellanos', 'Sánchez', 'Femenino', '1980-11-22', 'Barrio San Francisco, Choluteca'),
-('0601198184315', 'Marlen', 'Cecilia', 'Zelaya', 'Cortés', 'Femenino', '1981-12-06', 'Barrio San Jorge, Choluteca'),
 ('0611198065687', 'Ana', 'Beatriz', 'Zelaya', 'Torres', 'Femenino', '1980-04-20', 'Colonia Las Américas, Choluteca'),
-('0601197757793', 'Luis', 'Alberto', 'Rivera', 'Castellanos', 'Masculino', '1977-08-03', 'Colonia San Carlos, Choluteca'),
-('0610198483467', 'Yolany', 'Lucía', 'Maradiaga', 'Espinal', 'Femenino', '1984-05-13', 'Colonia San Carlos, Choluteca'),
-('0601199086496', 'José', 'Ernesto', 'Maradiaga', 'Pacheco', 'Masculino', '1990-10-03', 'Residencial Los Laureles, Choluteca'),
-('0601197868375', 'Dilcia', 'Isabel', 'Varela', 'Mejía', 'Femenino', '1978-09-05', 'Residencial Los Laureles, Choluteca'),
-('0601198090509', 'Carlos', 'Isaac', 'Cortés', 'Ordoñez', 'Masculino', '1980-12-26', 'Residencial Los Laureles, Choluteca'),
-('0607199195106', 'Carlos', 'Isaac', 'Rodríguez', 'Cortés', 'Masculino', '1991-12-22', 'Barrio San Francisco, Choluteca'),
-('0601198502095', 'Reina', 'Yamileth', 'Mendoza', 'Pacheco', 'Femenino', '1985-09-02', 'Barrio San Francisco, Choluteca'),
-('0611199013696', 'Samuel', 'Isaac', 'Martínez', 'López', 'Masculino', '1990-09-23', 'Barrio San Francisco, Choluteca'),
 ('0601201919783', 'Mario', 'Ernesto', 'Ordoñez', 'Lagos', 'Masculino', '2019-04-15', 'Barrio San Francisco, Choluteca'),
 ('0601201848946', 'Mirian', 'Patricia', 'Ordoñez', 'Lagos', 'Femenino', '2018-04-02', 'Barrio San Francisco, Choluteca'),
 ('0601201468772', 'Wendy', 'Yamileth', 'Mejía', 'Euceda', 'Femenino', '2014-07-17', 'Colonia Las Américas, Choluteca'),
@@ -51,33 +36,9 @@ INSERT INTO Persona (DNI, Primer_nombre, Segundo_nombre, Primer_apellido, Segund
 ('0601201792297', 'Marvin', 'Alberto', 'Hernández', 'Flores', 'Masculino', '2017-10-08', 'Colonia El Centro, Choluteca'),
 ('0601201542072', 'Suyapa', 'Marcela', 'Cáceres', 'Espinal', 'Femenino', '2015-09-18', 'Barrio Los Dolores, Choluteca'),
 ('0601201837747', 'Reina', 'Yamileth', 'Cáceres', 'Espinal', 'Femenino', '2018-02-12', 'Barrio Los Dolores, Choluteca'),
-('0611201542794', 'Wendy', 'Patricia', 'Cruz', 'Pacheco', 'Femenino', '2015-12-20', 'Barrio San Francisco, Choluteca'),
 ('0601201665691', 'Karla', 'Yamileth', 'Cruz', 'Pacheco', 'Femenino', '2016-10-24', 'Barrio San Francisco, Choluteca'),
 ('0610201424368', 'Kevin', 'David', 'Rodríguez', 'Zelaya', 'Masculino', '2014-12-17', 'Colonia El Centro, Choluteca'),
-('0609201986803', 'José', 'David', 'Rodríguez', 'Zelaya', 'Masculino', '2019-06-03', 'Colonia El Centro, Choluteca'),
-('0601201742814', 'Yesenia', 'Beatriz', 'Sánchez', 'Paz', 'Femenino', '2017-08-21', 'Residencial Los Laureles, Choluteca'),
-('0609201490677', 'Daysi', 'Elena', 'Amador', 'Aguilar', 'Femenino', '2014-11-11', 'Colonia La Esperanza, Choluteca'),
-('0601201560952', 'Kevin', 'Rafael', 'Amador', 'Aguilar', 'Masculino', '2015-01-07', 'Colonia La Esperanza, Choluteca'),
-('0611201870136', 'Ana', 'Esperanza', 'Rodríguez', 'Mendoza', 'Femenino', '2018-05-24', 'Colonia San Carlos, Choluteca'),
-('0609201770998', 'Suyapa', 'Esperanza', 'Rodríguez', 'Mendoza', 'Femenino', '2017-11-09', 'Colonia San Carlos, Choluteca'),
-('0609201682442', 'Marvin', 'Javier', 'Torres', 'Salgado', 'Masculino', '2016-11-24', 'Colonia La Esperanza, Choluteca'),
-('0609201935596', 'Carlos', 'Ernesto', 'Torres', 'Salgado', 'Masculino', '2019-11-06', 'Colonia La Esperanza, Choluteca'),
-('0611201609617', 'Josué', 'Eduardo', 'Pacheco', 'Castellanos', 'Masculino', '2016-12-09', 'Barrio San Francisco, Choluteca'),
-('0607201597507', 'Suyapa', 'Patricia', 'Pacheco', 'Castellanos', 'Femenino', '2015-05-22', 'Barrio San Francisco, Choluteca'),
-('0601201423639', 'Henry', 'Ramón', 'Ordoñez', 'Zelaya', 'Masculino', '2014-06-19', 'Barrio San Jorge, Choluteca'),
-('0601201729516', 'Lesly', 'Elena', 'Ordoñez', 'Zelaya', 'Femenino', '2017-12-14', 'Barrio San Jorge, Choluteca'),
-('0601201998949', 'Lesly', 'Lucía', 'Paz', 'Zelaya', 'Femenino', '2019-10-13', 'Colonia Las Américas, Choluteca'),
-('0601201885491', 'Nelson', 'Manuel', 'Paz', 'Zelaya', 'Masculino', '2018-09-25', 'Colonia Las Américas, Choluteca'),
-('0611201643238', 'Samuel', 'Alberto', 'Rivera', 'Maradiaga', 'Masculino', '2016-12-20', 'Colonia San Carlos, Choluteca'),
-('0610201940609', 'Claudia', 'Marcela', 'Rivera', 'Maradiaga', 'Femenino', '2019-12-15', 'Colonia San Carlos, Choluteca'),
-('0601201510017', 'Mirian', 'Yamileth', 'Maradiaga', 'Varela', 'Femenino', '2015-02-23', 'Residencial Los Laureles, Choluteca'),
-('0601201407034', 'Nora', 'Guadalupe', 'Maradiaga', 'Varela', 'Femenino', '2014-09-24', 'Residencial Los Laureles, Choluteca'),
-('0601201828164', 'Elvin', 'Alberto', 'Cortés', 'Maradiaga', 'Masculino', '2018-01-23', 'Residencial Los Laureles, Choluteca'),
-('0601201759485', 'Sandra', 'Marcela', 'Cortés', 'Maradiaga', 'Femenino', '2017-06-09', 'Residencial Los Laureles, Choluteca'),
-('0607201428693', 'Edgar', 'Rafael', 'Rodríguez', 'Mendoza', 'Masculino', '2014-02-02', 'Barrio San Francisco, Choluteca'),
-('0611201825508', 'Elvin', 'Manuel', 'Rodríguez', 'Mendoza', 'Masculino', '2018-08-27', 'Barrio San Francisco, Choluteca'),
-('0601201796435', 'Íngrid', 'Marcela', 'Martínez', 'Amador', 'Femenino', '2017-07-20', 'Barrio San Francisco, Choluteca'),
-('0601201585163', 'Claudia', 'Esperanza', 'Martínez', 'Amador', 'Femenino', '2015-09-13', 'Barrio San Francisco, Choluteca');
+('0601201998949', 'Lesly', 'Lucía', 'Paz', 'Zelaya', 'Femenino', '2019-10-13', 'Colonia Las Américas, Choluteca');
 
 INSERT INTO Telefono (Num_telefono, Id_persona) VALUES
 ('98112233', 1),
@@ -95,27 +56,7 @@ INSERT INTO Telefono (Num_telefono, Id_persona) VALUES
 ('86008551', 11),
 ('92335407', 12),
 ('91407934', 13),
-('96379808', 14),
-('31217193', 15),
-('97616901', 16),
-('32860886', 16),
-('93770259', 17),
-('34433749', 18),
-('94280025', 18),
-('90615929', 19),
-('96165954', 20),
-('95953027', 21),
-('38154416', 22),
-('90138338', 22),
-('86373115', 23),
-('98396804', 24),
-('38311575', 25),
-('82117165', 26),
-('39615170', 27),
-('96479003', 27),
-('38800592', 28),
-('98271182', 29),
-('39186476', 29);
+('95953027', 14);
 
 INSERT INTO Usuario (Nombre_usuario, Password, Id_persona, Id_rol) VALUES
 ('admin.morazan', '$2b$12$yx59eiClz7.IvI1wwvkaFOO4vVtBfrNWVZyUfMu6KHncHXF6U/Xyi', 1, 1),
@@ -125,6 +66,10 @@ INSERT INTO Usuario (Nombre_usuario, Password, Id_persona, Id_rol) VALUES
 INSERT INTO Grado (Num_grado) VALUES
 ('Primer Grado'), ('Segundo Grado'), ('Tercer Grado'), ('Cuarto Grado'), ('Quinto Grado'), ('Sexto Grado');
 
+-- Asignaturas (módulo académico)
+INSERT INTO Asignatura (Nombre) VALUES ('Español'), ('Matemáticas'), ('Ciencias Naturales'), ('Estudios Sociales'), ('Inglés'), ('Educación Física'), ('Informática');
+INSERT INTO Grado_asignatura (Id_grado, Id_asignatura) SELECT g.Id_grado, a.Id_asignatura FROM Grado g CROSS JOIN Asignatura a;   -- las 7 asignaturas en todos los grados
+
 -- Secciones
 INSERT INTO Seccion (Cod_seccion) VALUES ('SEC-A'), ('SEC-B');
 
@@ -132,7 +77,7 @@ INSERT INTO Seccion (Cod_seccion) VALUES ('SEC-A'), ('SEC-B');
 INSERT INTO Grado_seccion (Id_grado, Id_seccion) VALUES
 (1, 1), (1, 2), (2, 1), (2, 2), (3, 1), (3, 2), (4, 1), (4, 2), (5, 1), (5, 2), (6, 1), (6, 2);
 
--- Tutores (27)
+-- Tutores (12)
 INSERT INTO Tutor (Id_persona, Direccion_trabajo) VALUES
 (3, 'Escuela Pública, Choluteca'),
 (4, 'Banco, Barrio El Centro, Choluteca'),
@@ -145,62 +90,37 @@ INSERT INTO Tutor (Id_persona, Direccion_trabajo) VALUES
 (11, 'Ferretería, Colonia Las Américas'),
 (12, 'Centro de Choluteca, Comercio Local'),
 (13, 'Clínica privada, Choluteca'),
-(14, 'Hospital del Sur, Choluteca'),
-(15, 'Escuela Pública, Choluteca'),
-(16, 'Mercado Municipal, Choluteca'),
-(17, 'Banco, Barrio El Centro, Choluteca'),
-(18, 'Centro de Choluteca, Comercio Local'),
-(19, 'Hospital del Sur, Choluteca'),
-(20, 'Centro de Choluteca, Comercio Local'),
-(21, 'Mercado Municipal, Choluteca'),
-(22, 'Alcaldía Municipal de Choluteca'),
-(23, 'Alcaldía Municipal de Choluteca'),
-(24, 'Finca agrícola, carretera a Pespire'),
-(25, 'Alcaldía Municipal de Choluteca'),
-(26, 'Mercado Municipal, Choluteca'),
-(27, 'Finca agrícola, carretera a Pespire'),
-(28, 'Finca agrícola, carretera a Pespire'),
-(29, 'Centro de Choluteca, Comercio Local');
+(14, 'Mercado Municipal, Choluteca');
 
--- Estudiantes (34): Id_persona, aula (Id_grado_seccion), matriculado
-INSERT INTO Estudiante (Id_persona, Id_grado_seccion, Matriculado) VALUES
-(30, 1, FALSE),
-(31, 3, FALSE),
-(32, 11, FALSE),
-(33, 7, FALSE),
-(34, 5, FALSE),
-(35, 9, FALSE),
-(36, 4, FALSE),
-(37, 10, FALSE),
-(38, 8, FALSE),
-(39, 12, FALSE),
-(40, 2, FALSE),
-(41, 6, FALSE),
-(42, 11, FALSE),
-(43, 9, FALSE),
-(44, 3, FALSE),
-(45, 5, FALSE),
-(46, 7, FALSE),
-(47, 1, FALSE),
-(48, 8, FALSE),
-(49, 10, FALSE),
-(50, 12, FALSE),
-(51, 6, FALSE),
-(52, 2, FALSE),
-(53, 4, FALSE),
-(54, 7, FALSE),
-(55, 1, FALSE),
-(56, 9, FALSE),
-(57, 11, FALSE),
-(58, 3, FALSE),
-(59, 5, FALSE),
-(60, 12, FALSE),
-(61, 4, FALSE),
-(62, 6, FALSE),
-(63, 10, FALSE);
+-- Estudiantes (10): solo la persona; su aula vive en Matricula
+INSERT INTO Estudiante (Id_persona) VALUES
+(15),
+(16),
+(17),
+(18),
+(19),
+(20),
+(21),
+(22),
+(23),
+(24);
+
+-- Matrícula del año en curso de cada estudiante (Id_estudiante 1..10 en el orden de arriba): queda Pendiente hasta que pague la matrícula en caja
+INSERT INTO Matricula (Id_estudiante, Id_grado_seccion, Anio, Fecha_matricula, Estado) VALUES
+(1, 1, YEAR(CURDATE()), CURDATE(), 'Pendiente'),
+(2, 3, YEAR(CURDATE()), CURDATE(), 'Pendiente'),
+(3, 11, YEAR(CURDATE()), CURDATE(), 'Pendiente'),
+(4, 7, YEAR(CURDATE()), CURDATE(), 'Pendiente'),
+(5, 5, YEAR(CURDATE()), CURDATE(), 'Pendiente'),
+(6, 9, YEAR(CURDATE()), CURDATE(), 'Pendiente'),
+(7, 4, YEAR(CURDATE()), CURDATE(), 'Pendiente'),
+(8, 8, YEAR(CURDATE()), CURDATE(), 'Pendiente'),
+(9, 12, YEAR(CURDATE()), CURDATE(), 'Pendiente'),
+(10, 2, YEAR(CURDATE()), CURDATE(), 'Pendiente');
 
 -- Tutor_estudiante (N:M): cada estudiante tiene al menos un tutor
-INSERT INTO Tutor_estudiante (Id_tutor, Id_estudiante) VALUES
+CREATE TEMPORARY TABLE tmp_te (Id_tutor INT, Id_estudiante INT);
+INSERT INTO tmp_te (Id_tutor, Id_estudiante) VALUES
 (1, 1),
 (2, 1),
 (1, 2),
@@ -216,43 +136,16 @@ INSERT INTO Tutor_estudiante (Id_tutor, Id_estudiante) VALUES
 (7, 7),
 (8, 8),
 (9, 8),
-(8, 9),
-(9, 9),
-(10, 10),
-(11, 10),
-(10, 11),
-(11, 11),
-(12, 12),
-(13, 13),
-(13, 14),
-(14, 15),
-(15, 15),
-(14, 16),
-(15, 16),
-(16, 17),
-(16, 18),
-(17, 19),
-(17, 20),
-(18, 21),
-(18, 22),
-(19, 23),
-(19, 24),
-(20, 25),
-(21, 25),
-(20, 26),
-(21, 26),
-(22, 27),
-(23, 27),
-(22, 28),
-(23, 28),
-(24, 29),
-(24, 30),
-(25, 31),
-(26, 31),
-(25, 32),
-(26, 32),
-(27, 33),
-(27, 34);
+(10, 9),
+(11, 9),
+(12, 10);
+-- Parentesco: según el sexo del tutor (Padre/Madre); si tiene 60 años o más se registra como Abuelo(a)
+INSERT INTO Tutor_estudiante (Id_tutor, Id_estudiante, Parentesco)
+SELECT tm.Id_tutor, tm.Id_estudiante,
+       CASE WHEN TIMESTAMPDIFF(YEAR, p.Fecha_nacimiento, CURDATE()) >= 60 THEN 'Abuelo(a)'
+            WHEN p.Sexo = 'Masculino' THEN 'Padre' ELSE 'Madre' END
+FROM tmp_te tm JOIN Tutor t ON t.Id_tutor = tm.Id_tutor JOIN Persona p ON p.Id_persona = t.Id_persona;
+DROP TEMPORARY TABLE tmp_te;
 
 INSERT INTO Tipos_pago (Descripcion) VALUES ('Matrícula'), ('Mensualidad'), ('Laboratorio'), ('Excursión');
 

@@ -23,7 +23,7 @@ def recibo_pdf(t):
     """t: fila de la transacción (ver caja.recibo). Devuelve bytes del PDF."""
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A5, leftMargin=14 * mm, rightMargin=14 * mm, topMargin=12 * mm, bottomMargin=12 * mm,
-                            title=f"Recibo REC-{t['Id_transaccion']:06d}", author=NOMBRE_COLEGIO)
+                            title=f"Recibo {t['Numero_recibo']}", author=NOMBRE_COLEGIO)
     c = ParagraphStyle("c", fontName="Helvetica", fontSize=9, alignment=TA_CENTER, textColor=colors.HexColor("#555555"))
     h = ParagraphStyle("h", fontName="Helvetica-Bold", fontSize=13, alignment=TA_CENTER, leading=16)
     n = ParagraphStyle("n", fontName="Helvetica-Bold", fontSize=11, alignment=TA_CENTER)
@@ -34,10 +34,11 @@ def recibo_pdf(t):
         img.hAlign = "CENTER"
         el += [img, Spacer(1, 3 * mm)]
     el += [Paragraph(NOMBRE_COLEGIO.replace('"', "«", 1).replace('"', "»", 1), h), Paragraph("Choluteca, Honduras", c), Spacer(1, 4 * mm),
-           Paragraph("RECIBO DE PAGO", ParagraphStyle("t", parent=h, fontSize=15)), Paragraph(f"N.º REC-{t['Id_transaccion']:06d}", n), Spacer(1, 4 * mm)]
+           Paragraph("RECIBO DE PAGO", ParagraphStyle("t", parent=h, fontSize=15)), Paragraph(f"N.º {t['Numero_recibo']}", n), Spacer(1, 4 * mm)]
     filas = [["Fecha y hora", fmt_fechahora(t["Fecha_pago"])], ["Estudiante", t["estudiante"]], ["DNI", t["DNI"]],
              ["Grado", t["Num_grado"]], ["Sección", t["Cod_seccion"]],
-             ["Concepto", f"{t['Tipo']} (vence {fmt_fecha(t['Fecha_limite'])})"], ["Descripción", t["Desc_pago"]]]
+             ["Concepto", f"{t['Tipo']} (vence {fmt_fecha(t['Fecha_limite'])})"], ["Descripción", t["Desc_pago"]],
+             ["Forma de pago", t["Forma_pago"]]]
     if t["Monto_abonado"] > t["monto_base"]:
         filas += [["Monto del cobro", _lps(t["monto_base"])], ["Cargo por mora", _lps(t["Monto_abonado"] - t["monto_base"])]]
     filas.append(["Atendido por", t["cajero"]])

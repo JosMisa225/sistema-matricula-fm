@@ -153,7 +153,7 @@ def _aulas_pagina(req, errores=None, val=None):
     g, s = _pares()
     filas = consultar(
         """SELECT gs.Id_grado_seccion AS id, g.Num_grado, s.Cod_seccion,
-                  (SELECT COUNT(*) FROM Estudiante e WHERE e.Id_grado_seccion=gs.Id_grado_seccion AND e.Matriculado=1) AS alumnos,
+                  (SELECT COUNT(*) FROM Matricula_actual ma WHERE ma.Id_grado_seccion=gs.Id_grado_seccion AND ma.Matriculado=1) AS alumnos,
                   (SELECT COUNT(*) FROM Pago p WHERE p.Id_grado_seccion=gs.Id_grado_seccion) AS cobros
            FROM Grado_seccion gs JOIN Grado g ON g.Id_grado=gs.Id_grado JOIN Seccion s ON s.Id_seccion=gs.Id_seccion
            ORDER BY g.Id_grado, s.Cod_seccion""")
@@ -225,11 +225,11 @@ def aulas_editar(req):
 def aulas_eliminar(req):
     aid = req.entero() or 0
     obtener_o_404("SELECT 1 FROM Grado_seccion WHERE Id_grado_seccion=%s", (aid,), "aula")
-    est = contar("SELECT COUNT(*) FROM Estudiante WHERE Id_grado_seccion=%s", (aid,))
+    est = contar("SELECT COUNT(*) FROM Matricula WHERE Id_grado_seccion=%s", (aid,))
     pag = contar("SELECT COUNT(*) FROM Pago WHERE Id_grado_seccion=%s", (aid,))
     if est or pag:
         partes = []
-        if est: partes.append(f"{est} estudiante(s)")
+        if est: partes.append(f"{est} matrícula(s)")
         if pag: partes.append(f"{pag} cobro(s) programado(s)")
         req.flash("error", "No se puede eliminar el aula: tiene " + " y ".join(partes) + " asociados.")
         return redirigir("/aulas")

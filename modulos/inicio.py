@@ -54,7 +54,7 @@ def logout(req):
 
 @requiere_roles(*TODOS)
 def inicio(req):
-    mat = escalar("SELECT COUNT(*) FROM Estudiante WHERE Matriculado=1")
+    mat = escalar("SELECT COUNT(*) FROM Matricula_actual WHERE Matriculado=1")
     hoy = date.today()
     # el cargo adicional solo cuenta cuando la fecha límite ya pasó
     pend = consultar("""SELECT COUNT(*) AS n,
@@ -69,11 +69,11 @@ def inicio(req):
     kpis = ('<div class="row g-3 mb-4">' + kpi("Estudiantes matriculados", e(mat))
             + kpi("Cartera pendiente", lps(pend["m"]), f'{pend["n"]} cargo(s)', "warning")
             + kpi("Cartera vencida", lps(pend["vm"]), f'{pend["vn"]} cargo(s) vencido(s)', "danger") + "</div>")
-    ult = consultar("""SELECT t.Id_transaccion, t.Fecha_pago, t.Monto_abonado, tp.Descripcion AS Tipo, pg.Descripcion AS Desc_pago, CONCAT_WS(' ', p.Primer_nombre, p.Primer_apellido) AS est
+    ult = consultar("""SELECT t.Id_transaccion, t.Numero_recibo, t.Fecha_pago, t.Monto_abonado, tp.Descripcion AS Tipo, pg.Descripcion AS Desc_pago, CONCAT_WS(' ', p.Primer_nombre, p.Primer_apellido) AS est
                        FROM Transaccion_pago t JOIN Detalle_pago d ON d.Id_detalle_pago=t.Id_detalle_pago JOIN Pago pg ON pg.Id_pago=d.Id_pago
                        JOIN Tipos_pago tp ON tp.Id_tipo=pg.Id_tipo JOIN Estudiante e ON e.Id_estudiante=d.Id_estudiante JOIN Persona p ON p.Id_persona=e.Id_persona
                        ORDER BY t.Fecha_pago DESC LIMIT 8""")
-    rows = [[f"REC-{u['Id_transaccion']:06d}", fmt_fechahora(u["Fecha_pago"]), e(u["est"]), e(concepto(u["Tipo"], u["Desc_pago"])), lps(u["Monto_abonado"])] for u in ult]
+    rows = [[e(u["Numero_recibo"]), fmt_fechahora(u["Fecha_pago"]), e(u["est"]), e(concepto(u["Tipo"], u["Desc_pago"])), lps(u["Monto_abonado"])] for u in ult]
     accesos = (boton("/caja", "Ir a caja", "success", "bi-cash-coin") + " " + boton("/estudiantes", "Estudiantes", "outline-primary", "bi-mortarboard")
                + " " + boton("/reportes", "Reportes", "outline-primary", "bi-bar-chart-line"))
     saludo = "Bienvenida" if req.usuario.get("sexo") == "Femenino" else "Bienvenido"

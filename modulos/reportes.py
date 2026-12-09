@@ -1,4 +1,4 @@
-"""Tres reportes gerenciales en pantalla + exportación a Excel (.xlsx) y CSV."""
+"""Reportes gerenciales en pantalla + exportación a Excel (.xlsx) y CSV."""
 import csv
 import datetime
 import io
@@ -12,13 +12,13 @@ from openpyxl.utils import get_column_letter
 from db.conexion import consultar
 from auth.seguridad import requiere_roles, TODOS
 from modulos.base import descarga
-from modulos.comun import concepto, combos_filtro, grados, nombre_sql, secciones
+from modulos.comun import MAX_RETRASADAS, NOTA_MINIMA, concepto, combos_filtro, decidir_resultado, grados, nombre_sql, secciones
 from modulos.util import Validador, rango_fechas
 from views.layout import boton, e, errores_html, fmt_fecha, fmt_fechahora, form_filtros, lps, pagina, resultados, tabla, tarjeta, volver
 
 MIME_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 # Un reporte = {"titulo", "archivo", "filtros", "tablas": [{nombre, columnas: [(titulo, tipo)], filas, totales, clases}]}
-# tipos de columna: texto | dinero | fecha | fechahora | entero
+# tipos de columna: texto | dinero | fecha | fechahora | entero | nota (decimal con 2 cifras)
 
 
 def _aula_txt(grado, seccion):
@@ -38,7 +38,7 @@ def _filtro_aula(grado, seccion, where, params):
 
 def _reporte_ingresos(desde, hasta):
     filas = consultar(
-        f"""SELECT t.Id_transaccion, t.Fecha_pago, {nombre_sql('p')} AS estudiante, g.Num_grado, s.Cod_seccion, tp.Descripcion AS Tipo, pg.Descripcion AS Desc_pago,
+        f"""SELECT t.Id_transaccion, t.Numero_recibo, t.Forma_pago, t.Fecha_pago, {nombre_sql('p')} AS estudiante, g.Num_grado, s.Cod_seccion, tp.Descripcion AS Tipo, pg.Descripcion AS Desc_pago,
                    COALESCE(NULLIF({nombre_sql('pu')}, ''), u.Nombre_usuario) AS cajero, t.Monto_abonado
             FROM Transaccion_pago t JOIN Detalle_pago d ON d.Id_detalle_pago=t.Id_detalle_pago JOIN Pago pg ON pg.Id_pago=d.Id_pago
             JOIN Tipos_pago tp ON tp.Id_tipo=pg.Id_tipo JOIN Estudiante es ON es.Id_estudiante=d.Id_estudiante JOIN Persona p ON p.Id_persona=es.Id_persona
@@ -50,10 +50,10 @@ def _reporte_ingresos(desde, hasta):
     detalle = {
         "nombre": "Transacciones",
         "columnas": [("Transacción", "texto"), ("Fecha y hora", "fechahora"), ("Estudiante", "texto"), ("Grado", "texto"), ("Sección", "texto"),
-                     ("Tipo de pago", "texto"), ("Descripción", "texto"), ("Cajero", "texto"), ("Monto abonado", "dinero")],
-        "filas": [[f"REC-{f['Id_transaccion']:06d}", f["Fecha_pago"], f["estudiante"], f["Num_grado"], f["Cod_seccion"],
-                   f["Tipo"], f["Desc_pago"], f["cajero"], f["Monto_abonado"]] for f in filas],
-        "totales": ["TOTAL RECAUDADO", None, None, None, None, None, None, f"{len(filas)} transacciones", total],
+                     ("Tipo de pago", "texto"), ("Descripción", "texto"), ("Forma de pago", "texto"), ("Cajero", "texto"), ("Monto abonado", "dinero")],
+        "filas": [[f["Numero_recibo"], f["Fecha_pago"], f["estudiante"], f["Num_grado"], f["Cod_seccion"],
+                   f["Tipo"], f["Desc_pago"], f["Forma_pago"], f["cajero"], f["Monto_abonado"]] for f in filas],
+        "totales": ["TOTAL RECAUDADO", None, None, None, None, None, None, None, f"{len(filas)} transacciones", total],
     }
     por_tipo = {}
     for f in filas:
@@ -84,7 +84,7 @@ def _reporte_morosidad(grado, seccion, solo_vencidos):
                       JOIN Telefono tel ON tel.Id_persona=t.Id_persona WHERE te.Id_estudiante=es.Id_estudiante) AS tels
             FROM Detalle_pago d JOIN Pago pg ON pg.Id_pago=d.Id_pago JOIN Tipos_pago tp ON tp.Id_tipo=pg.Id_tipo
             JOIN Estudiante es ON es.Id_estudiante=d.Id_estudiante JOIN Persona p ON p.Id_persona=es.Id_persona
-            JOIN Grado_seccion gs ON gs.Id_grado_seccion=es.Id_grado_seccion JOIN Grado g ON g.Id_grado=gs.Id_grado JOIN Seccion s ON s.Id_seccion=gs.Id_seccion
+            JOIN Matricula_actual ma ON ma.Id_estudiante=es.Id_estudiante JOIN Grado_seccion gs ON gs.Id_grado_seccion=ma.Id_grado_seccion JOIN Grado g ON g.Id_grado=gs.Id_grado JOIN Seccion s ON s.Id_seccion=gs.Id_seccion
             WHERE {' AND '.join(where)}
             ORDER BY g.Id_grado, s.Cod_seccion, p.Primer_apellido, pg.Fecha_limite""", [hoy] + params)
     for f in filas:   # el cargo adicional solo se suma si ya venció
@@ -116,9 +116,9 @@ def _reporte_matricula(grado, seccion):
     _filtro_aula(grado, seccion, w, params)
     cond = ("WHERE " + " AND ".join(w)) if w else ""
     resumen_f = consultar(
-        f"""SELECT g.Num_grado, s.Cod_seccion, COALESCE(SUM(e.Matriculado = 1), 0) AS mat, COALESCE(SUM(e.Matriculado = 0), 0) AS nomat
+        f"""SELECT g.Num_grado, s.Cod_seccion, COALESCE(SUM(ma.Matriculado = 1), 0) AS mat, COALESCE(SUM(ma.Matriculado = 0), 0) AS nomat
             FROM Grado_seccion gs JOIN Grado g ON g.Id_grado=gs.Id_grado JOIN Seccion s ON s.Id_seccion=gs.Id_seccion
-            LEFT JOIN Estudiante e ON e.Id_grado_seccion=gs.Id_grado_seccion {cond}
+            LEFT JOIN Matricula_actual ma ON ma.Id_grado_seccion=gs.Id_grado_seccion {cond}
             GROUP BY gs.Id_grado_seccion, g.Id_grado, g.Num_grado, s.Cod_seccion ORDER BY g.Id_grado, s.Cod_seccion""", params)
     tm = sum(int(f["mat"]) for f in resumen_f)
     tn = sum(int(f["nomat"]) for f in resumen_f)
@@ -135,9 +135,9 @@ def _reporte_matricula(grado, seccion):
                       JOIN Persona pt ON pt.Id_persona=t.Id_persona WHERE te.Id_estudiante=e.Id_estudiante) AS tutores,
                    (SELECT GROUP_CONCAT(DISTINCT tel.Num_telefono SEPARATOR ', ') FROM Tutor_estudiante te JOIN Tutor t ON t.Id_tutor=te.Id_tutor
                       JOIN Telefono tel ON tel.Id_persona=t.Id_persona WHERE te.Id_estudiante=e.Id_estudiante) AS tels
-            FROM Estudiante e JOIN Persona p ON p.Id_persona=e.Id_persona JOIN Grado_seccion gs ON gs.Id_grado_seccion=e.Id_grado_seccion
+            FROM Estudiante e JOIN Persona p ON p.Id_persona=e.Id_persona JOIN Matricula_actual ma ON ma.Id_estudiante=e.Id_estudiante JOIN Grado_seccion gs ON gs.Id_grado_seccion=ma.Id_grado_seccion
             JOIN Grado g ON g.Id_grado=gs.Id_grado JOIN Seccion s ON s.Id_seccion=gs.Id_seccion
-            WHERE e.Matriculado = 1 {cond2} ORDER BY g.Id_grado, s.Cod_seccion, p.Primer_apellido, p.Primer_nombre""", params)
+            WHERE ma.Matriculado = 1 {cond2} ORDER BY g.Id_grado, s.Cod_seccion, p.Primer_apellido, p.Primer_nombre""", params)
     detalle = {
         "nombre": "Nómina detallada",
         "columnas": [("Grado", "texto"), ("Sección", "texto"), ("DNI", "texto"), ("Estudiante", "texto"), ("Sexo", "texto"),
@@ -150,11 +150,86 @@ def _reporte_matricula(grado, seccion):
             "tablas": [resumen, detalle]}
 
 
+def _reporte_calificaciones(grado, seccion):
+    """Calificaciones de los estudiantes con matrícula ACTIVA: resumen por asignatura, notas por estudiante con su situación proyectada y retrasadas pendientes."""
+    w, params = [], []
+    _filtro_aula(grado, seccion, w, params)
+    cond = ("AND " + " AND ".join(w)) if w else ""
+    alumnos = consultar(
+        f"""SELECT m.Id_matricula, e.Id_estudiante, gs.Id_grado, g.Num_grado, s.Cod_seccion, p.DNI, {nombre_sql('p')} AS estudiante
+            FROM Matricula m JOIN Estudiante e ON e.Id_estudiante=m.Id_estudiante JOIN Persona p ON p.Id_persona=e.Id_persona
+            JOIN Grado_seccion gs ON gs.Id_grado_seccion=m.Id_grado_seccion JOIN Grado g ON g.Id_grado=gs.Id_grado JOIN Seccion s ON s.Id_seccion=gs.Id_seccion
+            WHERE m.Estado='Activa' {cond} ORDER BY g.Id_grado, s.Cod_seccion, p.Primer_apellido, p.Primer_nombre""", params)
+    ids = [a["Id_matricula"] for a in alumnos] or [0]
+    marcas = ",".join(["%s"] * len(ids))
+    notas = {(n["Id_matricula"], n["Id_asignatura"]): n["Nota"] for n in consultar(f"SELECT Id_matricula, Id_asignatura, Nota FROM Calificacion WHERE Id_matricula IN ({marcas})", ids)}
+    por_grado = {}
+    for r in consultar("SELECT ga.Id_grado, a.Id_asignatura, a.Nombre FROM Grado_asignatura ga JOIN Asignatura a ON a.Id_asignatura=ga.Id_asignatura"):
+        por_grado.setdefault(r["Id_grado"], {})[r["Id_asignatura"]] = r["Nombre"]
+    usadas = {}   # asignaturas de los grados presentes en el reporte: columnas dinámicas ordenadas por nombre
+    for g_id in {a["Id_grado"] for a in alumnos}:
+        usadas.update(por_grado.get(g_id, {}))
+    cols_asig = sorted(usadas.items(), key=lambda x: x[1])
+    ultimo = (consultar("SELECT MAX(Id_grado) AS g FROM Grado") or [{"g": None}])[0]["g"]
+
+    filas, clases, por_asig = [], [], {i: [] for i in usadas}
+    for a in alumnos:
+        reque = por_grado.get(a["Id_grado"], {})
+        vals, propias = [], []
+        for i, _ in cols_asig:
+            n = notas.get((a["Id_matricula"], i)) if i in reque else None
+            vals.append(n)
+            if n is not None:
+                propias.append(n); por_asig[i].append(n)
+        faltan = sum(1 for i in reque if (a["Id_matricula"], i) not in notas)
+        prom = (sum(propias) / len(propias)) if propias else None
+        repro = sum(1 for n in propias if n < NOTA_MINIMA)
+        if not reque or faltan:
+            sit, cls = ("Sin notas" if not propias else f"Incompleto (faltan {faltan})"), "table-warning"
+        else:
+            res = decidir_resultado(prom, repro, a["Id_grado"], ultimo)
+            sit = {"Egresado": "Aprobado (egresaría)"}.get(res, res)
+            cls = {"Reprobado": "table-danger", "Aprobado con retrasadas": "table-warning"}.get(res, "")
+        filas.append([a["Num_grado"], a["Cod_seccion"], a["DNI"], a["estudiante"]] + vals + [prom, repro, faltan, sit]); clases.append(cls)
+    porc = lambda ap, tot: (Decimal(ap) * 100 / Decimal(tot)) if tot else None
+    res_f, t_notas, t_apr = [], 0, 0
+    for i, nombre in cols_asig:
+        ns = por_asig[i]; apr = sum(1 for n in ns if n >= NOTA_MINIMA)
+        res_f.append([nombre, len(ns), (sum(ns) / len(ns)) if ns else None, apr, len(ns) - apr, porc(apr, len(ns))])
+        t_notas += len(ns); t_apr += apr
+    todas = [n for v in por_asig.values() for n in v]
+    resumen = {"nombre": "Resumen por asignatura",
+               "columnas": [("Asignatura", "texto"), ("Notas registradas", "entero"), ("Promedio", "nota"), ("Aprobadas", "entero"), ("Reprobadas", "entero"), ("% aprobación", "nota")],
+               "filas": res_f, "totales": ["TOTAL", t_notas, (sum(todas) / len(todas)) if todas else None, t_apr, t_notas - t_apr, porc(t_apr, t_notas)]}
+    detalle = {"nombre": "Notas por estudiante",
+               "columnas": [("Grado", "texto"), ("Sección", "texto"), ("DNI", "texto"), ("Estudiante", "texto")] + [(n, "nota") for _, n in cols_asig]
+                           + [("Promedio", "nota"), ("Asignaturas reprobadas", "entero"), ("Notas faltantes", "entero"), ("Situación", "texto")],
+               "filas": filas, "clases": clases,
+               "totales": ["TOTAL ESTUDIANTES", None, None, len(filas)] + [None] * len(cols_asig) + [None, sum(f[-3] for f in filas), sum(f[-2] for f in filas), None]}
+    retr = consultar(
+        f"""SELECT g.Num_grado, s.Cod_seccion, p.DNI, {nombre_sql('p')} AS estudiante, a.Nombre AS asignatura, r.Anio_origen, r.Nota_recuperacion
+            FROM Asignatura_retrasada r JOIN Asignatura a ON a.Id_asignatura=r.Id_asignatura JOIN Estudiante e ON e.Id_estudiante=r.Id_estudiante JOIN Persona p ON p.Id_persona=e.Id_persona
+            JOIN Matricula m ON m.Id_estudiante=e.Id_estudiante AND m.Estado='Activa' JOIN Grado_seccion gs ON gs.Id_grado_seccion=m.Id_grado_seccion
+            JOIN Grado g ON g.Id_grado=gs.Id_grado JOIN Seccion s ON s.Id_seccion=gs.Id_seccion
+            WHERE r.Estado='Pendiente' {cond} ORDER BY g.Id_grado, s.Cod_seccion, p.Primer_apellido, a.Nombre""", params)
+    retrasadas = {"nombre": "Asignaturas retrasadas",
+                  "columnas": [("Grado", "texto"), ("Sección", "texto"), ("DNI", "texto"), ("Estudiante", "texto"), ("Asignatura", "texto"), ("Año origen", "texto"), ("Nota de recuperación", "nota")],
+                  "filas": [[f["Num_grado"], f["Cod_seccion"], f["DNI"], f["estudiante"], f["asignatura"], f["Anio_origen"], f["Nota_recuperacion"]] for f in retr],
+                  "totales": ["TOTAL PENDIENTES", None, None, None, None, None, None] if retr else None}
+    if retr:
+        retrasadas["totales"][3] = len(retr)
+    return {"titulo": "Calificaciones de los estudiantes matriculados", "archivo": "calificaciones",
+            "filtros": f"Filtro: {_aula_txt(grado, seccion)} · solo matrículas activas · aprueba con {NOTA_MINIMA} o más; pasa de grado con promedio de {NOTA_MINIMA}+ y hasta {MAX_RETRASADAS} reprobadas · al {datetime.date.today().strftime('%d/%m/%Y')}",
+            "tablas": [resumen, detalle, retrasadas]}
+
+
 def _texto_celda(valor, tipo):
     if valor is None:
         return ""
     if tipo == "dinero":
         return lps(valor)
+    if tipo == "nota":
+        return f"{Decimal(valor):.2f}"
     if tipo == "fechahora":
         return fmt_fechahora(valor)
     if tipo == "fecha":
@@ -176,7 +251,7 @@ def _html_reporte(rep):
 
 def _csv_val(v, tp):
     if v is None: return ""
-    if tp == "dinero": return f"{Decimal(v):.2f}"
+    if tp in ("dinero", "nota"): return f"{Decimal(v):.2f}"
     if tp == "fecha": return v.strftime("%Y-%m-%d")
     if tp == "fechahora": return v.strftime("%Y-%m-%d %H:%M:%S")
     return str(v)
@@ -200,6 +275,8 @@ def _celda(c, v, tp):
         return
     if tp == "dinero":
         c.value = float(v); c.number_format = '"L." #,##0.00'
+    elif tp == "nota":
+        c.value = float(v); c.number_format = "0.00"
     elif tp == "fecha":
         c.value = v; c.number_format = "DD/MM/YYYY"
     elif tp == "fechahora":
@@ -274,7 +351,8 @@ def indice(req):
     cont = ('<h4 class="mb-3">Reportes gerenciales</h4><div class="row g-3">'
             + caja("1. Ingresos percibidos", "Recaudación por rango de fechas: transacciones, concepto, cajero y total.", "/reportes/ingresos")
             + caja("2. Morosidad", "Estudiantes con cobros pendientes, cargos vencidos y contacto del tutor.", "/reportes/morosidad")
-            + caja("3. Nómina de matrícula", "Alumnos matriculados por grado y sección con sus tutores.", "/reportes/matricula") + "</div>")
+            + caja("3. Nómina de matrícula", "Alumnos matriculados por grado y sección con sus tutores.", "/reportes/matricula")
+            + caja("4. Calificaciones", "Notas de los estudiantes matriculados por asignatura, promedio, situación (aprobado, con retrasadas, reprobado) y retrasadas pendientes.", "/reportes/calificaciones") + "</div>")
     return pagina(req, "Reportes", cont)
 
 
@@ -318,4 +396,11 @@ def matricula(req):
     return _entregar(req, _reporte_matricula(g, sc), "Nómina de matrícula", form)
 
 
-RUTAS = [("GET", "/reportes", indice), ("GET", "/reportes/ingresos", ingresos), ("GET", "/reportes/morosidad", morosidad), ("GET", "/reportes/matricula", matricula)]
+@requiere_roles(*TODOS)
+def calificaciones(req):
+    g, sc = _id(req, "grado"), _id(req, "seccion")
+    form = form_filtros(combos_filtro(g or "", sc or "", "col-md-3"))
+    return _entregar(req, _reporte_calificaciones(g, sc), "Calificaciones", form)
+
+
+RUTAS = [("GET", "/reportes", indice), ("GET", "/reportes/calificaciones", calificaciones), ("GET", "/reportes/ingresos", ingresos), ("GET", "/reportes/morosidad", morosidad), ("GET", "/reportes/matricula", matricula)]

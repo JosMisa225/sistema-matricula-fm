@@ -2,13 +2,46 @@
 from datetime import date
 
 from db.conexion import consultar, escalar, una_fila
-from modulos.base import ErrorNoEncontrado
+import datetime
+from modulos.base import ErrorNoEncontrado, ErrorValidacion
+import uuid
 import json
 import unicodedata
 
 from views.layout import e, opciones
 
 NOMBRE_SQL = "CONCAT_WS(' ', {a}.Primer_nombre, {a}.Segundo_nombre, {a}.Primer_apellido, {a}.Segundo_apellido)"
+
+
+PARENTESCOS = ("Padre", "Madre", "Abuelo(a)", "Tío(a)", "Hermano(a)", "Tutor legal", "Otro")
+FORMAS_PAGO = ("Efectivo", "Transferencia", "Tarjeta", "Cheque")   # el sistema solo cobra en efectivo; la columna conserva el ENUM del modelo
+NOTA_MINIMA = 70        # nota/promedio mínimo para aprobar (70 aprueba)
+MAX_RETRASADAS = 3      # máximo de asignaturas retrasadas con las que se puede pasar de grado
+RESULTADOS = ("En curso", "Aprobado", "Aprobado con retrasadas", "Reprobado", "Egresado", "No cursado")
+
+
+def combo_parentesco(seleccionado=None, vacio="Seleccione..."):
+    return opciones([(p, p) for p in PARENTESCOS], seleccionado, vacio)
+
+
+def combo_forma_pago(seleccionada="Efectivo"):
+    return opciones([(f, f) for f in FORMAS_PAGO], seleccionada, None)
+
+
+def anio_escolar():
+    """Año escolar en curso: el de la matrícula más reciente mientras siga abierta; si todas están finalizadas (año cerrado), el siguiente."""
+    mx = escalar("SELECT MAX(Anio) FROM Matricula")
+    if not mx:
+        return datetime.date.today().year
+    abiertas = escalar("SELECT COUNT(*) FROM Matricula WHERE Anio=%s AND Estado<>'Finalizada'", (mx,))
+    return int(mx) if abiertas else int(mx) + 1
+
+
+def nuevo_numero_recibo(cur, id_transaccion):
+    """Número de recibo legible a partir del identificador: REC-000123."""
+    numero = f"REC-{id_transaccion:06d}"
+    cur.execute("UPDATE Transaccion_pago SET Numero_recibo=%s WHERE Id_transaccion=%s", (numero, id_transaccion))
+    return numero
 
 
 def nombre_sql(alias="p"):
@@ -188,8 +221,79 @@ def asignar_cargos_pago(cur, id_pago):
     cur.execute(
         f"""INSERT INTO Detalle_pago (Id_pago, Id_estudiante, Monto_asignado, Fecha_cancelacion, Estado)
             SELECT pg.Id_pago, e.Id_estudiante, pg.Monto, NULL, 'Pendiente'
-            FROM Pago pg JOIN Tipos_pago tp ON tp.Id_tipo = pg.Id_tipo JOIN Estudiante e ON e.Id_grado_seccion = pg.Id_grado_seccion
+            FROM Pago pg JOIN Tipos_pago tp ON tp.Id_tipo = pg.Id_tipo JOIN Matricula_actual ma ON ma.Id_grado_seccion = pg.Id_grado_seccion AND ma.Estado <> 'Finalizada'
+            JOIN Estudiante e ON e.Id_estudiante = ma.Id_estudiante
             WHERE pg.Id_pago = %s
               AND NOT EXISTS (SELECT 1 FROM Detalle_pago d WHERE d.Id_pago = pg.Id_pago AND d.Id_estudiante = e.Id_estudiante)
               AND ({_REGLA.format(ref='e.Fecha_ingreso')})""", (id_pago,))
     return cur.rowcount
+
+
+def registrar_cobro(cur, id_detalle_pago, id_usuario):
+    """Cobra un cargo en efectivo dentro de la transacción abierta: bloquea el cargo, lo marca Pagado, crea la transacción con su
+    número de recibo y, si es la matrícula, activa la matrícula vigente. Devuelve (id_transaccion, era_matricula)."""
+    cur.execute("""SELECT d.Estado, d.Id_estudiante, pg.Monto, pg.Cargo_adicional, pg.Fecha_limite, tp.Descripcion AS Tipo
+                   FROM Detalle_pago d JOIN Pago pg ON pg.Id_pago=d.Id_pago JOIN Tipos_pago tp ON tp.Id_tipo=pg.Id_tipo
+                   WHERE d.Id_detalle_pago=%s FOR UPDATE""", (id_detalle_pago,))
+    d = cur.fetchone()
+    if not d:
+        raise ErrorValidacion("El cargo no existe.")
+    if d["Estado"] == "Pagado":
+        raise ErrorValidacion("Este cargo ya fue pagado; no se puede cobrar dos veces.")
+    if d["Estado"] == "Anulado":
+        raise ErrorValidacion("Este cargo está anulado; reactívelo antes de cobrarlo.")
+    ahora = datetime.datetime.now()
+    monto = monto_vigente(d["Monto"], d["Cargo_adicional"], d["Fecha_limite"], ahora.date())   # lo calcula el servidor; la mora solo si ya venció
+    # el número de recibo se completa con el identificador de la transacción (REC-000123) dentro de la misma transacción SQL
+    cur.execute("INSERT INTO Transaccion_pago (Id_detalle_pago, Id_usuario, Numero_recibo, Forma_pago, Monto_abonado, Fecha_pago) VALUES (%s,%s,%s,'Efectivo',%s,%s)",
+                (id_detalle_pago, id_usuario, "TMP-" + uuid.uuid4().hex[:16], monto, ahora))
+    tx = cur.lastrowid
+    nuevo_numero_recibo(cur, tx)
+    cur.execute("UPDATE Detalle_pago SET Estado='Pagado', Fecha_cancelacion=%s, Monto_asignado=%s WHERE Id_detalle_pago=%s AND Estado='Pendiente'",
+                (ahora.date(), monto, id_detalle_pago))
+    if cur.rowcount != 1:
+        raise ErrorValidacion("No se pudo actualizar el cargo; la operación fue cancelada.")
+    matricula = es_tipo_matricula(d["Tipo"])
+    if matricula:   # pagar la matrícula activa la matrícula vigente del estudiante (Pendiente -> Activa); en dos pasos por la restricción 1093 de MySQL
+        cur.execute("SELECT Id_matricula FROM Matricula_actual WHERE Id_estudiante=%s", (d["Id_estudiante"],))
+        m = cur.fetchone()
+        if m:
+            cur.execute("UPDATE Matricula SET Estado='Activa' WHERE Id_matricula=%s AND Estado='Pendiente'", (m["Id_matricula"],))
+    return tx, matricula
+
+
+def aula_sugerida(id_grado_seccion, resultado):
+    """(id_grado, id_seccion) sugeridos para la nueva matrícula: grado siguiente con la misma sección si aprobó; el mismo aula si reprobó."""
+    g, sec = aula_de(id_grado_seccion)
+    if resultado in ("Aprobado", "Aprobado con retrasadas") and g:
+        sig = escalar("SELECT MIN(Id_grado) FROM Grado WHERE Id_grado > %s", (g,))
+        if sig:
+            existe = contar("SELECT COUNT(*) FROM Grado_seccion WHERE Id_grado=%s AND Id_seccion=%s", (sig, sec))
+            return sig, (sec if existe else "")
+    return g, sec
+
+
+def resumen_academico(cur, anio=None):
+    """Para cada matrícula ACTIVA (del año indicado o de cualquiera): promedio, asignaturas reprobadas y notas faltantes.
+    Se calcula con las asignaturas que el grado tiene configuradas en Grado_asignatura."""
+    cur.execute(
+        """SELECT m.Id_matricula, m.Id_estudiante, m.Anio, gs.Id_grado, CONCAT_WS(' ', p.Primer_nombre, p.Primer_apellido) AS nombre,
+                  COUNT(ga.Id_asignatura) AS requeridas, COUNT(c.Id_calificacion) AS con_nota, AVG(c.Nota) AS promedio,
+                  COALESCE(SUM(c.Nota < %s), 0) AS reprobadas
+           FROM Matricula m JOIN Grado_seccion gs ON gs.Id_grado_seccion = m.Id_grado_seccion
+           JOIN Estudiante e ON e.Id_estudiante = m.Id_estudiante JOIN Persona p ON p.Id_persona = e.Id_persona
+           LEFT JOIN Grado_asignatura ga ON ga.Id_grado = gs.Id_grado
+           LEFT JOIN Calificacion c ON c.Id_matricula = m.Id_matricula AND c.Id_asignatura = ga.Id_asignatura
+           WHERE m.Estado = 'Activa'
+           GROUP BY m.Id_matricula, m.Id_estudiante, m.Anio, gs.Id_grado, p.Primer_nombre, p.Primer_apellido""", (NOTA_MINIMA,))
+    return cur.fetchall()
+
+
+def decidir_resultado(promedio, reprobadas, id_grado, ultimo_grado):
+    """Regla de promoción: promedio >= 70 y sin reprobadas -> Aprobado (Egresado en el último grado); promedio >= 70 con hasta MAX_RETRASADAS
+    reprobadas -> Aprobado con retrasadas (en el último grado no se egresa con asignaturas pendientes: repite); en otro caso Reprobado."""
+    if promedio is None or promedio < NOTA_MINIMA or reprobadas > MAX_RETRASADAS:
+        return "Reprobado"
+    if reprobadas == 0:
+        return "Egresado" if id_grado == ultimo_grado else "Aprobado"
+    return "Reprobado" if id_grado == ultimo_grado else "Aprobado con retrasadas"

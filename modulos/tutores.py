@@ -4,7 +4,7 @@ import json
 from db.conexion import consultar, transaccion
 from auth.seguridad import requiere_roles, ADMIN
 from modulos.base import ErrorValidacion, Respuesta, redirigir
-from modulos.comun import contar, grados, nombre_sql, obtener_o_404
+from modulos.comun import combo_parentesco, contar, grados, nombre_sql, obtener_o_404
 from modulos.personas import (actualizar_persona, bloque_persona, borrar_persona_si_huerfana, campos_persona, leer_persona,
                               persistir_persona, resolver_persona, tarjeta_telefonos, valores_persona)
 from modulos.util import Validador, like
@@ -43,7 +43,7 @@ def api_estudiantes(req):
         where.append(f"(p.DNI LIKE %s OR {nombre_sql('p')} LIKE %s)"); params += [like(q), like(q)]
     filas = consultar(
         f"""SELECT e.Id_estudiante AS id, {nombre_sql('p')} AS nombre, p.DNI AS dni, g.Num_grado AS grado, s.Cod_seccion AS seccion
-            FROM Estudiante e JOIN Persona p ON p.Id_persona=e.Id_persona JOIN Grado_seccion gs ON gs.Id_grado_seccion=e.Id_grado_seccion
+            FROM Estudiante e JOIN Persona p ON p.Id_persona=e.Id_persona JOIN Matricula_actual ma ON ma.Id_estudiante=e.Id_estudiante JOIN Grado_seccion gs ON gs.Id_grado_seccion=ma.Id_grado_seccion
             JOIN Grado g ON g.Id_grado=gs.Id_grado JOIN Seccion s ON s.Id_seccion=gs.Id_seccion
             WHERE {' AND '.join(where)} ORDER BY s.Cod_seccion, p.Primer_apellido, p.Primer_nombre LIMIT 50""", params)
     return Respuesta(json.dumps(filas, ensure_ascii=False), 200, "application/json; charset=utf-8")
@@ -77,12 +77,12 @@ def ver(req):
     acciones = (boton(f"/tutores/editar?id={tid}", "Editar", "outline-primary", "bi-pencil", " btn-sm") + " "
                 + form_eliminar(req, "/tutores/eliminar", {"id": tid}, "¿Eliminar a este tutor?"))
     alumnos = consultar(
-        f"""SELECT e.Id_estudiante, {nombre_sql('p')} AS nombre, g.Num_grado, s.Cod_seccion, e.Matriculado,
+        f"""SELECT e.Id_estudiante, te.Parentesco, {nombre_sql('p')} AS nombre, g.Num_grado, s.Cod_seccion, ma.Matriculado,
                    (SELECT COUNT(*) FROM Tutor_estudiante x WHERE x.Id_estudiante=e.Id_estudiante) AS ntutores
             FROM Tutor_estudiante te JOIN Estudiante e ON e.Id_estudiante=te.Id_estudiante JOIN Persona p ON p.Id_persona=e.Id_persona
-            JOIN Grado_seccion gs ON gs.Id_grado_seccion=e.Id_grado_seccion JOIN Grado g ON g.Id_grado=gs.Id_grado JOIN Seccion s ON s.Id_seccion=gs.Id_seccion
+            JOIN Matricula_actual ma ON ma.Id_estudiante=e.Id_estudiante JOIN Grado_seccion gs ON gs.Id_grado_seccion=ma.Id_grado_seccion JOIN Grado g ON g.Id_grado=gs.Id_grado JOIN Seccion s ON s.Id_seccion=gs.Id_seccion
             WHERE te.Id_tutor=%s ORDER BY g.Id_grado, s.Cod_seccion, p.Primer_apellido""", (tid,))
-    rows = [[f'<a href="/estudiantes/ver?id={a["Id_estudiante"]}">{e(a["nombre"])}</a>', e(a["Num_grado"]), e(a["Cod_seccion"]),
+    rows = [[f'<a href="/estudiantes/ver?id={a["Id_estudiante"]}">{e(a["nombre"])}</a>', e(a["Parentesco"]), e(a["Num_grado"]), e(a["Cod_seccion"]),
              "Sí" if a["Matriculado"] else "No",
              (form_eliminar(req, "/vinculos/quitar", {"id_tutor": tid, "id_estudiante": a["Id_estudiante"], "volver": "tutor"}, "¿Desvincular a este estudiante?", "Desvincular")
               if a["ntutores"] > 1 else '<span class="text-muted small">Único tutor del estudiante</span>')] for a in alumnos]
@@ -90,13 +90,14 @@ def ver(req):
                f'<input type="hidden" name="id_tutor" value="{tid}"><input type="hidden" name="volver" value="tutor"><input type="hidden" name="id_estudiante" id="as-id">'
                '<div class="fw-semibold mb-2">Asignar un estudiante</div><div class="row g-2">'
                f'<div class="col-md-3"><label class="form-label">1. Grado del estudiante</label><select class="form-select" id="as-grado">{opciones(grados(), None, "Seleccione el grado...")}</select></div>'
-               '<div class="col-md-5"><label class="form-label">2. Buscar por nombre o DNI</label>'
-               '<input class="form-control" type="search" id="as-buscar" placeholder="Escriba para filtrar la lista..." disabled></div></div>'
+               '<div class="col-md-4"><label class="form-label">2. Buscar por nombre o DNI</label>'
+               '<input class="form-control" type="search" id="as-buscar" placeholder="Escriba para filtrar la lista..." disabled></div>'
+               f'<div class="col-md-3"><label class="form-label">3. Parentesco</label><select class="form-select" name="parentesco" required>{combo_parentesco()}</select></div></div>'
                '<div class="lista-busqueda mt-2" id="as-lista" hidden></div>'
                '<div class="d-flex align-items-center gap-3 mt-2"><button class="btn btn-primary" id="as-btn" disabled><i class="bi bi-person-plus me-1"></i>Asignar</button>'
                '<span class="text-muted" id="as-sel"></span></div></form>')
     return pagina(req, "Tutor", tarjeta("Tutor", datos, acciones) + tarjeta_telefonos(req, t["Id_persona"], f"/tutores/ver?id={tid}")
-                  + tarjeta("Estudiantes a su cargo", tabla(["Estudiante", "Grado", "Sección", "Matriculado", ""], rows, "Sin estudiantes asignados.") + asignar)
+                  + tarjeta("Estudiantes a su cargo", tabla(["Estudiante", "Parentesco", "Grado", "Sección", "Matriculado", ""], rows, "Sin estudiantes asignados.") + asignar)
                   + volver("/tutores", "Volver a tutores"))
 
 
